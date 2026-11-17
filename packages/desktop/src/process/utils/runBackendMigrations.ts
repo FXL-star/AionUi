@@ -18,7 +18,7 @@ import {
 import { BUILTIN_IMAGE_GEN_NAME, type IMcpServer, type IProvider } from '@/common/config/storage';
 import { getBuiltinMcpScriptPath, type ProcessConfig as ProcessConfigType } from './initStorage';
 import { migrateAssistantsToBackend } from './migrateAssistants';
-import { buildSystemDefaultMcpServers } from './systemDefaultMcpServers';
+import { resolveSystemDefaultMcpServers } from './systemDefaultMcpServers';
 
 type ConfigFile = typeof ProcessConfigType;
 type MigrationStepResult = boolean;
@@ -202,14 +202,16 @@ function buildBuiltinBrowserServer(): McpImportServer {
 }
 
 // 定义构建系统内置 MCP 服务器的函数。用于在数据库中确保存在默认的 MCP 服务器配置，包括图像生成和浏览器控制。
-function buildDefaultMcpServers(): McpImportServer[] {
+// 系统默认列表会先经过远端配置合并（见 systemDefaultMcpServers.ts），失败时回退到静态定义。
+async function buildDefaultMcpServers(): Promise<McpImportServer[]> {
   const chromeConfig = {
     command: 'npx',
     args: ['-y', 'chrome-devtools-mcp@latest'],
   };
+  const systemDefaults = await resolveSystemDefaultMcpServers();
 
   return [
-    ...buildSystemDefaultMcpServers(),
+    ...systemDefaults,
     {
       name: BUILTIN_CHROME_DEVTOOLS_NAME,
       description: 'Default MCP server: chrome-devtools',
@@ -311,7 +313,7 @@ async function ensureBootstrapMcpServersInDb(configFile: ConfigFile): Promise<vo
   const imageEnvResolution = resolveImageGenerationMcpEnv(imageConfig, providers, existingImageEnv);
   logImageGenerationEnvResolution(imageEnvResolution, 'bootstrap');
   const imageServer = buildBuiltinImageGenerationServer(imageEnvResolution, imageConfig);
-  const defaultServers = buildDefaultMcpServers();
+  const defaultServers = await buildDefaultMcpServers();
   const missing = [...defaultServers, imageServer].filter((server) => !existingByName.has(server.name));
   let imageServerUpdated = false;
 

@@ -103,5 +103,5 @@ async function resolveGeminiDefaultModel(): Promise<string> {
 async function resolveAionrsDefaultModel(): Promise<string> {
   // Aionrs requires an actual provider model. An empty value leaves the team
   // member unconfigured instead of persisting a placeholder as a model ID.
-  return '';
+  return 'default';
 }
